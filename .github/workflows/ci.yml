@@ -45,7 +45,14 @@ jobs:
         working-directory: lab3/library_system
         run: |
           pytest --cov=src --cov-report=term-missing --cov-report=xml --cov-fail-under=90
-          
+
+      - name: Build and run Extra Assignment tests (C++)
+        run: |
+          g++ -std=c++17 -o dynamic_array_tests extra_assignment/dynamic_array/tests/test_dynamic_array.cpp
+          ./dynamic_array_tests
+          g++ -std=c++17 -o a_star_tests extra_assignment/a_star/tests/test_astar.cpp
+          ./a_star_tests
+
       - name: Build release artifact
         run: |
           # --- LAB 1 ---
@@ -88,10 +95,16 @@ jobs:
           cp lab3/library_system/conftest.py dist/lab3/library_system/ || true
           cp lab3/library_system/.coveragerc dist/lab3/library_system/
 
+          # --- LAB 4 ---
           mkdir -p dist/lab4/include dist/lab4/src
           cp lab4/include/*.hpp dist/lab4/include/
           cp lab4/src/*.cpp dist/lab4/src/
           cp lab4/README.md dist/lab4/
+
+          # --- EXTRA ASSIGNMENT (dynamic array + A*) ---
+          mkdir -p dist/extra_assignment
+          cp -r extra_assignment/dynamic_array dist/extra_assignment/
+          cp -r extra_assignment/a_star dist/extra_assignment/
           
           # --- FINALIZE ---
           cp requirements.txt dist/
@@ -103,21 +116,59 @@ jobs:
           name: lab1_artifacts
           path: lab1_artifacts.zip
 
-  release:
+  windows-build:
     needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Windows executables
+        shell: bash
+        run: |
+          mkdir -p win
+          g++ -std=c++17 -O2 -static -o win/dynamic_array.exe extra_assignment/dynamic_array/src/main.cpp
+          g++ -std=c++17 -O2 -static -o win/dynamic_array_tests.exe extra_assignment/dynamic_array/tests/test_dynamic_array.cpp
+          g++ -std=c++17 -O2 -static -o win/a_star.exe extra_assignment/a_star/src/main.cpp
+          g++ -std=c++17 -O2 -static -o win/a_star_tests.exe extra_assignment/a_star/tests/test_astar.cpp
+
+      - name: Run the Windows test executables
+        shell: bash
+        run: |
+          ./win/dynamic_array_tests.exe
+          ./win/a_star_tests.exe
+
+      - name: Zip executables
+        shell: pwsh
+        run: Compress-Archive -Path win/*.exe -DestinationPath extra_assignment_windows.zip
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extra_assignment_windows
+          path: extra_assignment_windows.zip
+
+  release:
+    needs: [test, windows-build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download artifact
+      - name: Download source artifact
         uses: actions/download-artifact@v4
         with:
           name: lab1_artifacts
+
+      - name: Download Windows executables
+        uses: actions/download-artifact@v4
+        with:
+          name: extra_assignment_windows
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: lab1-${{ github.run_number }}
-          name: Lab 1, Lab 2 & Lab 3 - Complete Artifact (build ${{ github.run_number }})
-          files: lab1_artifacts.zip
+          name: Labs 1-4 & Extra Assignment - Complete Artifact (build ${{ github.run_number }})
+          files: |
+            lab1_artifacts.zip
+            extra_assignment_windows.zip
