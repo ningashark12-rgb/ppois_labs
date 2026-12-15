@@ -6,7 +6,7 @@ memory buffer (`operator new` / placement new), without using `std::vector`.
 ## Structure
 
 ```
-extra_dynamic_array/
+extra_assignment/dynamic_array/
 ├── include/
 │   ├── dynamic_array.hpp   # the container (header-only template)
 │   └── catch.hpp           # Catch2 (single header), used by the tests
@@ -69,7 +69,7 @@ shrink rule).
 ## Build and run
 
 ```
-cd extra_dynamic_array
+cd extra_assignment/dynamic_array
 
 # console menu
 g++ -std=c++17 -o app.exe src/main.cpp
